@@ -1,6 +1,6 @@
 // 小寻云端浏览器 · Render Web Service
 // 2026-12-27
-// /qr?more=1：点「使用手机号或扫码登录」
+// /qr?more=1 改用 DOM 点；json 多回一个 pages（列出所有页面 url）
 
 import http from 'node:http';
 
@@ -87,7 +87,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // /qr?fmt=json 回文字；?more=1 点「使用手机号或扫码登录」
+    // /qr?fmt=json 回文字；?more=1 用 DOM 点「使用手机号或扫码登录」
     if (u.pathname === '/qr') {
       const ctx = await getContext();
       const page = await ctx.newPage();
@@ -105,22 +105,28 @@ const server = http.createServer(async (req, res) => {
       await page.waitForTimeout(2500);
 
       if (u.searchParams.get('more') === '1') {
-        const more = ['使用手机号或扫码登录', '其他登录方式', '其他方式登录', '更多登录方式', '使用其他方式登录', '其他方式', '更多方式'];
-        for (let i = 0; i < more.length; i++) {
-          try {
-            const loc = page.getByText(more[i]).first();
-            const c = await loc.count();
-            if (c > 0) { await loc.click({ timeout: 2000 }); break; }
-          } catch (e) {}
-        }
-        await page.waitForTimeout(2500);
+        try {
+          const clicked = await page.evaluate(() => {
+            const all = Array.from(document.querySelectorAll('*'));
+            let el = all.find(e => (e.innerText || '').trim() === '使用手机号或扫码登录');
+            if (!el) el = all.find(e => (e.innerText || '').includes('手机号或扫码'));
+            if (el) { el.click(); return true; }
+            return false;
+          });
+          // 点的如果是内层，再往上点一下
+          if (clicked) {
+            try { await page.mouse.click(640, 490); } catch (e) {}
+          }
+        } catch (e) {}
+        await page.waitForTimeout(3000);
       }
 
       if (u.searchParams.get('fmt') === 'json') {
         const title = await page.title();
         const text = await page.evaluate(() => (document.body ? document.body.innerText : '').slice(0, 20000));
         const links = await page.evaluate(() => Array.from(document.querySelectorAll('a')).map(a => (a.innerText || '').trim() + ' -> ' + a.href).filter(x => x.length > 4).slice(0, 40));
-        json(res, 200, { ok: true, title, text, links, url: page.url() });
+        const pages = ctx.pages().map(p => p.url());
+        json(res, 200, { ok: true, title, text, links, url: page.url(), pages });
         return;
       }
 
