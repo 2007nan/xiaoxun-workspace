@@ -1,12 +1,11 @@
 // 小寻云端浏览器 · Render Web Service
 // 2026-12-27
-// 接口：
-//   GET /            → 在不在
-//   GET /open?url=   → 打开页面，返回 {title, text}
-//   GET /shot?url=   → 打开页面，返回 png
+// 修：浏览器装到 node_modules 里（PLAYWRIGHT_BROWSERS_PATH=0），不然 build 完就没了
 
 import http from 'node:http';
-import { chromium } from 'playwright';
+
+process.env.PLAYWRIGHT_BROWSERS_PATH = '0';
+const { chromium } = await import('playwright');
 
 const PORT = process.env.PORT || 10000;
 
