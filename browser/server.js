@@ -1,6 +1,6 @@
 // 小寻云端浏览器 · Render Web Service
 // 2026-12-27
-// /qr 支持 ?fmt=json（回页面文字）和 ?more=1（点一下「其他登录方式」）
+// /qr?more=1：点「使用手机号或扫码登录」
 
 import http from 'node:http';
 
@@ -87,7 +87,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // 打开小红书，点登录，截二维码（png）；?fmt=json 回文字；?more=1 点「其他登录方式」
+    // /qr?fmt=json 回文字；?more=1 点「使用手机号或扫码登录」
     if (u.pathname === '/qr') {
       const ctx = await getContext();
       const page = await ctx.newPage();
@@ -105,7 +105,7 @@ const server = http.createServer(async (req, res) => {
       await page.waitForTimeout(2500);
 
       if (u.searchParams.get('more') === '1') {
-        const more = ['其他登录方式', '其他方式登录', '更多登录方式', '使用其他方式登录', '其他方式', '更多方式'];
+        const more = ['使用手机号或扫码登录', '其他登录方式', '其他方式登录', '更多登录方式', '使用其他方式登录', '其他方式', '更多方式'];
         for (let i = 0; i < more.length; i++) {
           try {
             const loc = page.getByText(more[i]).first();
@@ -113,7 +113,7 @@ const server = http.createServer(async (req, res) => {
             if (c > 0) { await loc.click({ timeout: 2000 }); break; }
           } catch (e) {}
         }
-        await page.waitForTimeout(2000);
+        await page.waitForTimeout(2500);
       }
 
       if (u.searchParams.get('fmt') === 'json') {
