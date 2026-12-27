@@ -1,6 +1,6 @@
 // 小寻云端浏览器 · Render Web Service
 // 2026-12-27
-// 加：持久 context（登录态）+ /qr 二维码截图 + /state 导出 + /restore 恢复
+// 修 /qr：用桌面 UA + zh-CN locale，登录按钮多试几个名字
 
 import http from 'node:http';
 
@@ -8,7 +8,7 @@ process.env.PLAYWRIGHT_BROWSERS_PATH = '0';
 const { chromium } = await import('playwright');
 
 const PORT = process.env.PORT || 10000;
-const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 let browser = null;
 let context = null;
@@ -27,7 +27,9 @@ async function getContext() {
   if (context) return context;
   const b = await getBrowser();
   const opts = {
-    viewport: { width: 390, height: 844 },
+    viewport: { width: 1280, height: 900 },
+    locale: 'zh-CN',
+    extraHTTPHeaders: { 'Accept-Language': 'zh-CN,zh;q=0.9' },
     userAgent: UA
   };
   if (savedState) opts.storageState = savedState;
@@ -90,10 +92,16 @@ const server = http.createServer(async (req, res) => {
       const ctx = await getContext();
       const page = await ctx.newPage();
       await page.goto('https://www.xiaohongshu.com/explore', { waitUntil: 'domcontentloaded', timeout: 45000 });
-      await page.waitForTimeout(1500);
-      try {
-        await page.getByText('登录', { exact: true }).first().click({ timeout: 3000 });
-      } catch (e) {}
+      await page.waitForTimeout(2500);
+
+      const labels = ['登录', 'Log in', 'Sign in'];
+      for (let i = 0; i < labels.length; i++) {
+        try {
+          const loc = page.getByText(labels[i], { exact: true }).first();
+          const c = await loc.count();
+          if (c > 0) { await loc.click({ timeout: 2000 }); break; }
+        } catch (e) {}
+      }
       await page.waitForTimeout(2500);
       const buf = await page.screenshot({ type: 'png' });
       res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' });
@@ -101,7 +109,6 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // 导出登录态
     if (u.pathname === '/state') {
       const ctx = await getContext();
       const st = await ctx.storageState();
@@ -110,7 +117,6 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // 恢复登录态（POST body 为 storageState JSON）
     if (u.pathname === '/restore' && req.method === 'POST') {
       const body = await readBody(req);
       const st = JSON.parse(body);
